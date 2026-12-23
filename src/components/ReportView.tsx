@@ -18,6 +18,8 @@ import {
   type SegPart,
 } from "@/components/report/ui";
 import { MoistureSection, OverallGrade, SealBlock, SystemsGrid } from "@/components/report/standardViews";
+import HouseMapSlot from "@/components/HouseMapSlot";
+import PlansSection from "@/components/plans/PlansSection";
 import FlyToButton from "@/components/report/FlyToButton";
 import { ConditionMap3D, type ConditionItemState, type DroneUi } from "@/components/three";
 import { hasAnchor } from "@/components/three/anchors";
@@ -37,6 +39,7 @@ import {
   TIER_LABEL,
 } from "@/lib/labels";
 import { drawingArchive } from "@/lib/municipal";
+import { plansInReport } from "@/lib/plans";
 import { buildReport, type ItemSection } from "@/lib/report";
 import type { FollowUp, InspectionBundle, Lang } from "@/lib/types";
 import { formatAddress } from "@/lib/postcodes";
@@ -87,6 +90,7 @@ export default function ReportView({
   origin = "",
   mode = "owner",
   ownerTools,
+  floorPlans = null,
 }: {
   bundle: InspectionBundle;
   origin?: string;
@@ -94,6 +98,8 @@ export default function ReportView({
   mode?: "owner" | "readonly";
   /** Owner-only panels shown before the limitations (sharing, quotes). */
   ownerTools?: ReactNode;
+  /** Direct link to this house's floor plans in the municipal archive. */
+  floorPlans?: string | null;
 }) {
   const owner = mode === "owner";
   const { inspection } = bundle;
@@ -165,6 +171,7 @@ export default function ReportView({
   };
   const overallShown = verified && inspection.overallGrade ? inspection.overallGrade : r.overall.grade;
 
+  const plans = plansInReport(bundle.plans, inspection.tier, inspection.status);
   const stage = inspection.constructionStage ?? "unknown";
   const stageNote = STAGE_NOTE[stage];
   const archive = drawingArchive(inspection.postalCode);
@@ -261,6 +268,14 @@ export default function ReportView({
                     </div>
                   ))}
                 </dl>
+                <HouseMapSlot inspection={inspection} lang={lang}>
+                  {(map) => (
+                    <div className="mt-4">
+                      <h3 className="rp-label">{t.hmTitle}</h3>
+                      {map}
+                    </div>
+                  )}
+                </HouseMapSlot>
               </div>
             </section>
 
@@ -449,6 +464,8 @@ export default function ReportView({
             </section>
           )}
 
+          {plans.length > 0 && <PlansSection plans={plans} lang={lang} t={t} reviewed={inspection.tier === "verified"} />}
+
           {bundle.moisture.length > 0 && <MoistureSection readings={bundle.moisture} lang={lang} t={t} itemTitle={itemTitle} />}
 
           {r.costLines.length > 0 && (
@@ -525,7 +542,7 @@ export default function ReportView({
                   <h3 className="rp-label">{t.drawingsLabel}</h3>
                   <p className="rp-official__text mt-0">{t.drawingsText}</p>
                   {archive ? (
-                    <a className="rp-extlink" href={archive.url} target="_blank" rel="noreferrer">
+                    <a className="rp-extlink" href={floorPlans ?? archive.url} target="_blank" rel="noreferrer">
                       {archive.name[lang]}
                       <i className="bi bi-box-arrow-up-right" aria-hidden />
                     </a>

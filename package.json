@@ -4,7 +4,9 @@
   "private": true,
   "description": "AI-assisted home condition reports for the Icelandic property market (prototype).",
   "scripts": {
+    "predev": "node scripts/copy-pdfjs.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/copy-pdfjs.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
@@ -17,6 +19,7 @@
     "bootstrap": "^5.3.9",
     "bootstrap-icons": "^1.13.2",
     "next": "16.4.6",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
@@ -33,6 +36,6 @@
     "vitest": "^5.1.0"
   },
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   }
 }

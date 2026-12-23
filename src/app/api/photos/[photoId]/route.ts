@@ -1,5 +1,6 @@
 import { photosChanged } from "@/lib/annualRepo";
 import { deletePhoto, getInspection, getPhoto } from "@/lib/repo";
+import { ownerDenied } from "@/lib/server/access";
 import { fail, LOCKED, NOT_FOUND } from "@/lib/server/http";
 import { deletePhotoFile, readPhotoFile } from "@/lib/storage";
 
@@ -28,6 +29,8 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ photoId: st
   const { photoId } = await ctx.params;
   const photo = getPhoto(photoId);
   if (!photo) return fail(404, NOT_FOUND);
+  const denied = await ownerDenied(photo.inspectionId);
+  if (denied) return denied;
   const inspection = getInspection(photo.inspectionId);
   if (!inspection || inspection.status !== "capturing") return fail(409, LOCKED);
   deletePhoto(photo.id);

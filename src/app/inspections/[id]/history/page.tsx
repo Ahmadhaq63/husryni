@@ -17,11 +17,14 @@ import { formatAddress } from "@/lib/postcodes";
 import { getBundle } from "@/lib/repo";
 import { buildReport } from "@/lib/report";
 import { shortFingerprint } from "@/lib/standard";
+import { OwnerCodeGate } from "@/components/CodeGate";
+import { ownerLocked } from "@/lib/server/access";
 import type { FollowUpRecord } from "@/lib/types";
 
 /** The property's history: the report, every yearly check, what is still open and when the next check is due. */
 export default async function HistoryPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (await ownerLocked(id)) return <OwnerCodeGate inspectionId={id} />;
   const bundle = getBundle(id);
   if (!bundle) notFound();
   const report = bundle.inspection;

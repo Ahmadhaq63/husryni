@@ -146,3 +146,8 @@ export function setFixStatus(findingId: string, status: FixStatus, verdict: FixV
 
 /** After-repair photos are stored as ordinary photos under a reserved item key. */
 export const fixItemKey = (findingId: string) => `fix:${findingId}`;
+
+/** What the seller's link may send to a browser: the inspection id stays out, because it is the buyer's own link. */
+export function forSeller({ inspectionId: _hidden, ...rest }: Remedy): Omit<Remedy, "inspectionId"> {
+  return rest;
+}

@@ -9,11 +9,14 @@ import { getTemplate } from "@/lib/checklist";
 import { getDict } from "@/lib/i18n";
 import { formatAddress } from "@/lib/postcodes";
 import { getBundle, getFinding, listItemPhotos } from "@/lib/repo";
+import { OwnerCodeGate } from "@/components/CodeGate";
+import { ownerLocked } from "@/lib/server/access";
 import type { Finding } from "@/lib/types";
 
 /** The owner's yearly check: the form while it is open, the results once submitted. */
 export default async function AnnualPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (await ownerLocked(id)) return <OwnerCodeGate inspectionId={id} />;
   const bundle = getBundle(id);
   if (!bundle) notFound();
   const check = bundle.inspection;

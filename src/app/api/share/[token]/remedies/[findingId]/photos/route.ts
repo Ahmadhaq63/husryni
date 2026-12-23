@@ -1,8 +1,9 @@
+import { readUpload } from "@/lib/server/upload";
 import { fixItemKey, setFixStatus } from "@/lib/negotiationRepo";
 import { addPhoto, listItemPhotos, newId } from "@/lib/repo";
 import { fail } from "@/lib/server/http";
 import { loadForSeller } from "@/lib/server/negotiationAccess";
-import { MAX_UPLOAD_BYTES, savePhotoFile, sniffImageType } from "@/lib/storage";
+import { savePhotoFile, sniffImageType } from "@/lib/storage";
 
 const MAX_AFTER_PHOTOS = 6;
 
@@ -20,16 +21,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string;
     return fail(400, { is: `Hámark ${MAX_AFTER_PHOTOS} myndir.`, en: `At most ${MAX_AFTER_PHOTOS} photos.` });
   }
 
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    return fail(400, "expected multipart form data");
-  }
-  const file = form.get("file");
-  if (!(file instanceof File)) return fail(400, "missing file");
-  if (file.size > MAX_UPLOAD_BYTES) return fail(413, { is: "Myndin er of stór.", en: "The image is too large." });
-  const data = Buffer.from(await file.arrayBuffer());
+  const upload = await readUpload(req);
+  if ("error" in upload) return upload.error;
+  const { form, data } = upload;
   const mime = sniffImageType(data);
   if (!mime) return fail(415, { is: "Aðeins JPEG, PNG eða WebP myndir.", en: "Only JPEG, PNG or WebP images." });
 
@@ -38,5 +32,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string;
   const source = form.get("source") === "camera" ? "camera" : "upload";
   const photo = addPhoto({ id: photoId, inspectionId, itemKey: key, source, mime, sizeBytes: data.length });
   setFixStatus(findingId, "submitted", null);
-  return Response.json(photo, { status: 201 });
+  // Never the inspection id: it is the buyer's own link.
+  return Response.json({ id: photo.id }, { status: 201 });
 }

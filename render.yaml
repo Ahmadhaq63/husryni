@@ -3,7 +3,8 @@
 # The free plan has no permanent disk, so inspections and photos are wiped whenever the service
 # restarts, redeploys or sleeps (after 15 minutes without visitors). Fine for trying the app out.
 # For real use: set `plan: starter`, add `disk: { name: data, mountPath: /var/data, sizeGB: 1 }`
-# and the env var DATA_DIR=/var/data.
+# and the env var DATA_DIR=/var/data. The address index is built into ./data, because the disk isn't there
+# during the build; the app finds it in either place.
 services:
   - type: web
     name: husryni
@@ -11,7 +12,7 @@ services:
     plan: free
     region: frankfurt
     # Address suggestions need the official register from HMS; deploy without them if HMS is unreachable.
-    buildCommand: 'npm ci && (npm run addresses || echo "Address suggestions skipped") && npm run build'
+    buildCommand: 'npm ci && (DATA_DIR=./data npm run addresses || echo "Address suggestions skipped") && npm run build'
     # Listen on IPv4 0.0.0.0: without -H, Next.js opens an IPv6-only socket that Render's port check misses.
     # The port comes from Render's PORT variable.
     startCommand: npx next start -H 0.0.0.0

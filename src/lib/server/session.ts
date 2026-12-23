@@ -17,7 +17,7 @@ const isProd = process.env.NODE_ENV === "production";
 function passcode(): string {
   return process.env.INSPECTOR_PASSCODE || (isProd ? "" : "demo");
 }
-function secret(): string {
+export function secret(): string {
   return process.env.SESSION_SECRET || (isProd ? "" : "dev-only-session-secret");
 }
 

@@ -52,6 +52,11 @@ interface Props {
   items: ReviewItem[];
   defaultStatement: string;
   moisture: MoistureReading[];
+  /** Drawings not approved yet: they block signing. */
+  /** Drawings waiting for this reviewer, and marked ones nobody has sent yet. */
+  openPlans: { review: number; unsent: number };
+  /** Red marks on the drawings while the overall grade is still TG0 or TG1. */
+  redMarks: number;
   /** Fixed fee for this tier, formatted on the server (locale data differs between browsers). */
   feeText: string;
   /** Live preview of the overall grade by the published rule. */
@@ -106,7 +111,7 @@ async function errorText(res: Response, lang: Lang, fallback: string) {
   }
 }
 
-export default function ReviewClient({ inspectionId, lang, items, defaultStatement, moisture, feeText, overall }: Props) {
+export default function ReviewClient({ inspectionId, lang, items, defaultStatement, moisture, openPlans, redMarks, feeText, overall }: Props) {
   const t = getDict(lang);
   const router = useRouter();
   const [, startRefresh] = useTransition();
@@ -294,6 +299,22 @@ export default function ReviewClient({ inspectionId, lang, items, defaultStateme
                   <div>{t.stdSignMissingCause.replace("{n}", String(missingCause))}</div>
                 </div>
               )}
+              {redMarks > 0 && (
+                <div className="rp-callout rp-callout--warning mb-3" role="status">
+                  <i className="bi bi-exclamation-triangle" aria-hidden />
+                  <div>{t.plRedNoFinding.replace("{n}", String(redMarks))}</div>
+                </div>
+              )}
+              {openPlans.review + openPlans.unsent > 0 && (
+                <div className="rp-callout rp-callout--warning mb-3" role="status">
+                  <i className="bi bi-map" aria-hidden />
+                  <div>
+                    {openPlans.review > 0 && <div>{t.plBlocksSign.replace("{n}", String(openPlans.review))}</div>}
+                    {openPlans.unsent > 0 && <div>{t.plUnsentSign.replace("{n}", String(openPlans.unsent))}</div>}
+                    <a href={`/inspector/${inspectionId}/plans`}>{t.plOpen}</a>
+                  </div>
+                </div>
+              )}
               <div className="mb-3">
                 <label className="form-label" htmlFor="signName">
                   {t.signName}
@@ -333,7 +354,7 @@ export default function ReviewClient({ inspectionId, lang, items, defaultStateme
               <button
                 type="button"
                 className="btn btn-primary btn-lg w-100"
-                disabled={signing || pendingCount > 0 || missingCause > 0 || !declared || !sign.name || !sign.license}
+                disabled={signing || pendingCount > 0 || missingCause > 0 || openPlans.review + openPlans.unsent > 0 || !declared || !sign.name || !sign.license}
                 onClick={doSign}
               >
                 {signing ? (

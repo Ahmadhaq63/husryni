@@ -25,7 +25,7 @@ npm run dev                                         # http://localhost:3000
 - **Your Claude Max plan includes $100 a month of API credit**, roughly 50 full inspections. Claim it in claude.ai → Settings → Billing → **API credits**, link a Console organization, then create the key in the Console. Details are in [docs/ai-strategy.md](docs/ai-strategy.md).
 - **Inspector console:** go to `/inspector`. The passcode is `INSPECTOR_PASSCODE`, which defaults to `demo` in development only.
 
-Requires Node.js 22.12+.
+Requires Node.js 22.13+.
 
 ### Test deployment on Render
 
@@ -35,7 +35,8 @@ Requires Node.js 22.12+.
 
 - **Data is temporary.** The free plan has no permanent disk, so inspections and photos are wiped whenever the service restarts, redeploys or sleeps (after 15 minutes without visitors). The first visit after a pause takes 30–60 seconds.
 - **For real use,** switch to `plan: starter` and add a disk at `/var/data` with `DATA_DIR=/var/data`; [render.yaml](render.yaml) has the details.
-- **Anyone with the link can use the app** and spend API credit on your key, so share it only with your team.
+- **Anyone with the address can place orders** and spend API credit on your key, so share it only with your team. The personal codes protect each inspection, not the site itself.
+- **Keep `SESSION_SECRET` the same** between deploys: it signs the cookies that remember who has entered their code.
 
 ## The flow
 
@@ -46,11 +47,48 @@ Requires Node.js 22.12+.
 | `ai_report` | — | *Basic tier:* report published straight away and clearly labelled as an unverified AI draft |
 | `verified` | — | Signed report with the inspector's name, licence number, statement and independence declaration; locked and sealed (see [The report standard](#the-report-standard)) |
 
-The inspection link (`/inspections/<random id>`) is the owner's access key, in the same way as Nestic's magic links. Photos are served by random id.
+The inspection link (`/inspections/<random id>`) needs a personal code as well (see [Personal access codes](#personal-access-codes)). Photos are served by random id.
 
 **Trust signals:**
 - Live camera capture is the default, and photos picked from the device library are flagged on the inspector's review screen. Buyers distrusting seller-supplied information is what sank the UK's Home Information Packs (see the business plan).
 - An optional price field lets the report show repair costs as a percentage of the price.
+
+## Personal access codes
+
+A link can be forwarded, so a link alone is not enough. Each person gets a code of their own (`XXXX-XXXX`), and it opens one door only ([src/lib/accessCodes.ts](src/lib/accessCodes.ts)):
+
+| Door | Who gets a code |
+|---|---|
+| Owner's inspection, report, history and tools | Whoever ordered it, plus anyone they add |
+| Read-only link `/r/<token>` | The recipient (the owner can turn the code off for one link) |
+| Drawing link `/k/<token>` | One outside surveyor, chosen by the inspector |
+
+- A code is shown once, when it is made. Only a salted scrypt hash is stored, so a lost code is replaced, not looked up: anyone already inside, or an inspector, can make a new one.
+- Renewing or withdrawing a code signs that person out everywhere. Eight wrong tries close a door to new entries for 15 minutes.
+- A door that has ever had a code stays locked, even when all its codes are withdrawn. Inspections made before codes existed stay open by link until someone is added.
+- An inspector who is signed in passes every door. The seller's negotiation link `/s/<token>` has no code.
+
+## Drawings and marks
+
+The owner, the inspector or an outside surveyor marks damp, mould and damage on the floor plan ([src/lib/plans.ts](src/lib/plans.ts)):
+
+- **Drawing:** upload a PDF (up to six pages, scans included) or a photo, or start from the house's outline on the map. In Reykjavík the page links straight to the house in the city's drawing archive. The app doesn't copy drawings from there, because the city's terms ask for the author's consent.
+- **Signs:** the shape says which surface (circle = floor, square = wall, triangle = ceiling) and the fill says the result (✓ on green, ! on yellow, ✕ on red, or white and dashed while a lab result is awaited), so it never depends on colour alone. Damp along a wall is a strip, damp areas are hatched, and rooms nobody could inspect are dotted grey. Marks are numbered across the whole inspection (R-1, S-1, A-1, F-1), and the report prints the legend and a table with them.
+- **Review:** draft → submitted → approved, or returned with a note. The drawing is locked while it is being reviewed. Nobody who sent the drawing or worked on its marks can approve it; the report names who marked it and who approved it. A reading without a value can't be sent, and a report can't be signed while a marked drawing is waiting. Drawings are covered by the seal. A basic report has no reviewer: its drawings go in labelled as not reviewed.
+- **Saving:** every change is saved as it is made ([src/lib/client/markStore.ts](src/lib/client/markStore.ts)). One that couldn't be saved stays on screen, marked as not saved, and is tried again; neither the drawing nor the inspection can be sent until everything has arrived. Two people can work on one drawing: each sees the other's marks within about 20 seconds.
+- **Privacy:** an outside surveyor and readers of a read-only link see "the owner" instead of the owner's name on drawings, and never the inspection's id.
+
+## House map
+
+The report shows the house, its plot and its neighbours, drawn from open data and stored with the inspection ([src/lib/server/houseMap.ts](src/lib/server/houseMap.ts)):
+
+- plots from HMS (Landeignaskrá), building footprints from Reykjavík (LUKR), and OpenStreetMap elsewhere;
+- needs the address index, since that is where the coordinates come from;
+- only coordinates are sent, never names. The page never waits for the map: it appears when it is ready (five seconds at most), and the app tries again later when a service doesn't answer. `HOUSE_MAP=off` turns the lookups off.
+
+## Building guidance
+
+"Why do we check this?" on a checklist item gives the reason in plain words, with a link to the building regulation or Rb sheet it comes from ([src/lib/guidance.ts](src/lib/guidance.ts)). The texts are our own paraphrase; the Rb sheets are copyrighted, so link to them and never copy them.
 
 ## The report standard
 
@@ -105,7 +143,7 @@ This feature adapts the "who fixes it" step of Nestic's maintenance protocol to 
 
 The order form suggests addresses as you type, from **Staðfangaskrá**, Iceland's official address register (HMS, open data under CC BY 4.0, credited in the suggestion list).
 
-- `npm run addresses` ([scripts/build-addresses.ts](scripts/build-addresses.ts)) downloads the register (38 MB CSV, refreshed daily by HMS) and builds `data/addresses.db`: about 134,000 addresses on 20,000 streets, without roads, substations, playgrounds and other non-buildings. Re-run it now and then; the running app picks up the new file by itself.
+- `npm run addresses` ([scripts/build-addresses.ts](scripts/build-addresses.ts)) downloads the register (38 MB CSV, refreshed daily by HMS) and builds `data/addresses.db`: about 134,000 addresses on 20,000 streets, without roads, substations, playgrounds and other non-buildings. Re-run it now and then; the running app picks up the new file by itself. When `DATA_DIR` has no `addresses.db`, the app uses the one in its own `data/` folder (where a Render build puts it).
 - `GET /api/addresses?q=…` searches that local copy ([src/lib/addressIndex.ts](src/lib/addressIndex.ts)), so what people type never leaves the server. Matching ignores case and accents and accepts `th`/`d`/`ae`/`o` for `þ`/`ð`/`æ`/`ö`.
 - Typing a street name lists streets. Picking one fills the postcode and lists its house numbers, and picking an address fills both fields. Any address can still be typed in by hand, for example a new build that isn't in the register yet.
 - Towns come from Pósturinn's postcode list ([src/lib/postcodes.ts](src/lib/postcodes.ts)), so addresses read as "Laugavegur 1, 101 Reykjavík" throughout the app.
@@ -135,6 +173,8 @@ src/
     inspections/[id]/report   the report (print → PDF)
     inspections/[id]/history  property history; /annual the yearly owner check
     inspections/[id]/quotes   repair quote drafts
+    inspections/[id]/plans    drawings and marks (owner); inspector/[id]/plans for the reviewer
+    k/[token]             drawings for one outside surveyor, with a personal code
     r/[token]             read-only report through an owner's link
     verify/               check a signed report's fingerprint
     inspector/            queue, review & sign
@@ -149,13 +189,18 @@ src/
     seal.ts               SHA-256 seal of a signed report and its check
     annual.ts / annualRepo.ts   yearly owner check and property history
     ownerTools.ts / ownerRepo.ts read-only links, repair quotes, problem triage
+    accessCodes.ts        personal codes; server/access.ts checks them on every page and route
+    plans.ts / planRepo.ts    drawings, marks and their review
+    houseMap.ts           map geometry; server/houseMap.ts fetches and stores it
+    guidance.ts           why each item is checked, with sources
     repo.ts / db.ts       SQLite (better-sqlite3) data access + migrations
     storage.ts            local photo storage + file-type sniffing
     addressIndex.ts       address register: index builder + search (shared with the script)
     postcodes.ts          postcode → town, address formatting
     ai/                   prompts, schemas, Claude client, demo analyser, assistant context
 scripts/build-addresses.ts  downloads the address register and builds data/addresses.db
-tests/                    Vitest: checklist, AI mapping, addresses, standard, seal, yearly check, owner tools, full flow on a temp DB
+scripts/copy-pdfjs.mjs      copies the PDF reader's decoders and fonts to public/pdfjs (before dev and build)
+tests/                    Vitest: checklist, AI mapping, addresses, standard, seal, yearly check, owner tools, access codes, drawings, house map, full flow on a temp DB
 docs/business-plan.md     research, competitors, pricing, go-to-market
 ```
 
@@ -180,6 +225,8 @@ These are deliberate prototype shortcuts:
   - Terms and liability wording reviewed by an Icelandic lawyer.
   - A data processing agreement (DPA) and a GDPR data-protection impact assessment (DPIA) covering AI processing of photos.
   - Inspectors' professional liability insurance.
+- **Map data.** Get written confirmation from Reykjavík (LUKR) that its building footprints may be used commercially; its service and its website say different things. For buildings elsewhere, replace the public OpenStreetMap Overpass server with your own extract, and keep the attribution (ODbL).
+- **Codes.** The person who orders passes codes on by hand. Send them by email or SMS, separately from the link.
 - **Payments**, **email notifications**, **rate limiting** and **CSRF tokens** on inspector actions.
 - **Address register refresh.** Run `npm run addresses` on a schedule (weekly is plenty) so new builds show up.
 - **Accuracy.** Build an evaluation set of real, inspector-graded photos before trusting the grades, and tune prompts against it.

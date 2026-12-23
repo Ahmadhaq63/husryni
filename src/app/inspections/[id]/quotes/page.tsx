@@ -8,11 +8,14 @@ import { listQuotes, quotedFindingIds } from "@/lib/ownerRepo";
 import { TRADE_LABEL, tradeFor } from "@/lib/ownerTools";
 import { formatAddress } from "@/lib/postcodes";
 import { getBundle } from "@/lib/repo";
+import { OwnerCodeGate } from "@/components/CodeGate";
+import { ownerLocked } from "@/lib/server/access";
 import { finalReport } from "@/lib/server/ownerAccess";
 
 /** Repair quote drafts for a final report: one per trade, reviewed and approved by the owner. */
 export default async function QuotesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (await ownerLocked(id)) return <OwnerCodeGate inspectionId={id} />;
   const bundle = getBundle(id);
   if (!bundle || bundle.inspection.kind !== "full") notFound();
   const report = finalReport(id);

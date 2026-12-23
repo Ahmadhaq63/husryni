@@ -4,8 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { dataDir } from "@/lib/db";
 
-/** Built by `npm run addresses` (scripts/build-addresses.ts). */
-export const addressDbPath = () => path.join(dataDir(), "addresses.db");
+/**
+ * Built by `npm run addresses` (scripts/build-addresses.ts). A server with its data on a mounted disk builds the
+ * index before the disk is there, so the app's own data/ folder is the second place to look.
+ */
+export function addressDbPath(): string {
+  const own = path.join(dataDir(), "addresses.db");
+  return fs.existsSync(own) ? own : path.join(process.cwd(), "data", "addresses.db");
+}
 
 // One read-only connection, kept across hot reloads in dev and reopened when the index is rebuilt.
 const globalForAddresses = globalThis as unknown as { __husryniAddressDb?: { db: Database.Database; mtimeMs: number } };

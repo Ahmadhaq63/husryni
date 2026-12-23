@@ -8,7 +8,7 @@ import { GRADE_COLOR } from "@/lib/gradeColors";
 import { getDict } from "@/lib/i18n";
 import { ACTION_LABEL } from "@/lib/negotiationLabels";
 import { estimateIsk, negotiableFindings, negotiationOpen } from "@/lib/negotiation";
-import { fixItemKey, getNegotiationByToken, listRemedies } from "@/lib/negotiationRepo";
+import { fixItemKey, forSeller, getNegotiationByToken, listRemedies } from "@/lib/negotiationRepo";
 import { getBundle } from "@/lib/repo";
 import { getLang } from "@/lib/server/session";
 import type { RemedyAction } from "@/lib/types";
@@ -128,7 +128,7 @@ export default async function SellerPage({ params }: { params: Promise<{ token: 
                         token={token}
                         findingId={f.id}
                         lang={lang}
-                        remedy={r}
+                        remedy={forSeller(r)}
                         afterPhotoIds={bundle.photos.filter((p) => p.itemKey === fixItemKey(f.id)).map((p) => p.id)}
                       />
                     </div>

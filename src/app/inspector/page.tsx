@@ -140,6 +140,7 @@ export default async function InspectorHome() {
                 {inspections.map((i) => {
                   const findings = activeFindings(bundles.get(i.id)?.findings ?? []);
                   const agr = perReport.get(i.id);
+                  const waitingPlans = (bundles.get(i.id)?.plans ?? []).filter((p) => p.status === "submitted").length;
                   const tg2 = findings.filter((f) => f.grade === "TG2").length;
                   const tg3 = findings.filter((f) => f.grade === "TG3").length;
                   return (
@@ -156,6 +157,11 @@ export default async function InspectorHome() {
                       </td>
                       <td data-label={t.status}>
                         <StatusChip status={i.status} lang={lang} />
+                        {waitingPlans > 0 && (
+                          <div className="rp-qtable__sub">
+                            <Link href={`/inspector/${i.id}/plans`}>{t.plQueue.replace("{n}", String(waitingPlans))}</Link>
+                          </div>
+                        )}
                       </td>
                       <td data-label="TG2" className={`num${tg2 ? " is-hot" : ""}`}>
                         {tg2}
@@ -175,7 +181,12 @@ export default async function InspectorHome() {
                             {t.open}
                             <i className="bi bi-arrow-right ms-1" aria-hidden />
                           </Link>
-                        ) : i.status === "capturing" ? null : (
+                        ) : i.status === "capturing" ? (
+                          <Link className="btn btn-sm btn-outline-primary" href={`/inspector/${i.id}/plans`}>
+                            <i className="bi bi-map me-1" aria-hidden />
+                            {t.plOpen}
+                          </Link>
+                        ) : (
                           <Link className="btn btn-sm btn-outline-primary" href={`/inspections/${i.id}/report`}>
                             {t.viewReport}
                           </Link>

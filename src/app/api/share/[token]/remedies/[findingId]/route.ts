@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { setSellerResponse } from "@/lib/negotiationRepo";
-import { fail, readJson } from "@/lib/server/http";
+import { forSeller, setSellerResponse } from "@/lib/negotiationRepo";
+import { fail, NOT_FOUND, readJson } from "@/lib/server/http";
 import { loadForSeller } from "@/lib/server/negotiationAccess";
 import { DISPUTE_REASONS, SELLER_RESPONSES } from "@/lib/types";
 
@@ -21,11 +21,10 @@ export async function PUT(req: Request, ctx: { params: Promise<{ token: string; 
   if (!parsed.success) {
     return fail(400, { is: "Veldu ástæðu fyrir mótmælum.", en: "Choose a reason for the dispute." });
   }
-  return Response.json(
-    setSellerResponse(findingId, {
-      sellerResponse: parsed.data.sellerResponse,
-      disputeReason: parsed.data.disputeReason ?? null,
-      sellerComment: parsed.data.sellerComment ?? "",
-    }),
-  );
+  const saved = setSellerResponse(findingId, {
+    sellerResponse: parsed.data.sellerResponse,
+    disputeReason: parsed.data.disputeReason ?? null,
+    sellerComment: parsed.data.sellerComment ?? "",
+  });
+  return saved ? Response.json(forSeller(saved)) : fail(404, NOT_FOUND);
 }

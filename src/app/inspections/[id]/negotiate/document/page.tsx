@@ -10,6 +10,8 @@ import { computeTotals, estimateIsk, LEGAL_REFERENCE, negotiableFindings, negoti
 import { getNegotiation, listRemedies } from "@/lib/negotiationRepo";
 import { getBundle } from "@/lib/repo";
 import type { RemedyAction } from "@/lib/types";
+import { OwnerCodeGate } from "@/components/CodeGate";
+import { ownerLocked } from "@/lib/server/access";
 import { formatAddress } from "@/lib/postcodes";
 
 const ORDER: RemedyAction[] = ["seller_fix", "price_reduction", "hoa", "accept"];
@@ -17,6 +19,7 @@ const ORDER: RemedyAction[] = ["seller_fix", "price_reduction", "hoa", "accept"]
 /** Printable request for the realtor, in the report's language. */
 export default async function NegotiationDocument({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (await ownerLocked(id)) return <OwnerCodeGate inspectionId={id} />;
   const bundle = getBundle(id);
   if (!bundle) notFound();
   const { inspection } = bundle;

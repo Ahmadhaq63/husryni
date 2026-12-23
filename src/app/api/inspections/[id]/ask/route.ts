@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AiError, askAssistant } from "@/lib/ai";
 import { alternateTurns } from "@/lib/ai/assistant";
 import { assistantQuestionsToday, completeAssistant, dropAssistant, logAssistant } from "@/lib/ownerRepo";
+import { ownerDenied } from "@/lib/server/access";
 import { fail, readJson } from "@/lib/server/http";
 import { finalReport, NOT_FINAL } from "@/lib/server/ownerAccess";
 
@@ -20,6 +21,8 @@ const Body = z.object({
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
+  const denied = await ownerDenied(id);
+  if (denied) return denied;
   const report = finalReport(id);
   if (!report) return fail(409, NOT_FINAL);
   const parsed = Body.safeParse(await readJson(req));

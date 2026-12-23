@@ -494,6 +494,14 @@
   }
 }
 @media print {
+  /* Long Icelandic names need the whole tile. */
+  .std-sys__top {
+    flex-wrap: wrap;
+  }
+  .std-sys__name {
+    order: 3;
+    flex-basis: 100%;
+  }
   .std-band__body {
     gap: 0.75rem;
   }

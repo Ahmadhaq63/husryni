@@ -23,3 +23,19 @@ export function drawingArchive(postalCode: string): DrawingArchive | null {
   if (!Number.isInteger(n)) return null;
   return ARCHIVES.find((a) => a.ranges.some(([lo, hi]) => n >= lo && n <= hi))?.archive ?? null;
 }
+
+const REYKJAVIK_PLANS = "https://skjalasafn.reykjavik.is/fotoweb/archives/5000-A%C3%B0aluppdr%C3%A6ttir/";
+
+/**
+ * Straight to this house's approved floor plans where the archive can be linked by house (Reykjavík: field 202 is
+ * the land number, 214 the kind of drawing). Drawings are only linked, never fetched: the archive's terms say
+ * copying needs the author's consent, so people upload the copy they may use.
+ */
+export function floorPlanLink(i: { address: string; postalCode: string }, landnr: number | null): { archive: DrawingArchive; url: string; direct: boolean } | null {
+  const archive = drawingArchive(i.postalCode);
+  if (!archive) return null;
+  const n = Number(i.postalCode);
+  if (n < 101 || n > 162) return { archive, url: archive.url, direct: false };
+  const query = landnr ? `202=${landnr}&214=Grunnmynd` : `q=${encodeURIComponent(`"${i.address.split(",")[0].trim()}"`)}`;
+  return { archive, url: `${REYKJAVIK_PLANS}?${query}`, direct: true };
+}

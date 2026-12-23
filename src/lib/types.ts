@@ -1,3 +1,5 @@
+import type { Plan } from "./plans";
+
 export type Lang = "is" | "en";
 export type L10n = { is: string; en: string };
 
@@ -210,6 +212,8 @@ export interface InspectionBundle {
   photos: Photo[];
   findings: Finding[];
   moisture: MoistureReading[];
+  /** Drawings with their marks (src/lib/plans.ts). */
+  plans: Plan[];
 }
 
 // ---------------------------------------------------------------- remedies & negotiation

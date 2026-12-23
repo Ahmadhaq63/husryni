@@ -1,6 +1,7 @@
 import { COST_CATALOG } from "../costs";
 import { CONSTRUCTION_LABEL, GRADE_INFO, HEATING_LABEL, PROPERTY_TYPE_LABEL } from "../labels";
 import type { ItemTemplate, RiskNote } from "../checklist";
+import { GUIDANCE } from "../guidance";
 import type { Finding, Inspection, InspectionItem, Lang } from "../types";
 
 const costKeyList = Object.entries(COST_CATALOG)
@@ -94,6 +95,9 @@ export function itemTaskText(args: {
     relevant.length ? `Known risk patterns for a property like this (context, not facts about this home):\n${relevant.map((n) => `- ${n.ai}`).join("\n")}` : "",
     `Checklist item: "${template.title.en}" (${template.title.is})`,
     `What to look for: ${template.lookFor}`,
+    GUIDANCE[template.key]
+      ? `Building guidance (design requirements for new work; older houses followed other rules, and a photo alone cannot prove that a requirement is or is not met, so never call something a breach): ${GUIDANCE[template.key].ai}`
+      : "",
     `Photo instructions the person was given: ${template.instructions.en}`,
     `Notes from the person who took the photos: ${item.notes.trim() ? `"${item.notes.trim()}"` : "(none)"}`,
     `Number of photos: ${photoCount} (numbered above).`,

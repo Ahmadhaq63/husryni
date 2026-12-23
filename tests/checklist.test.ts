@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { baselineRecommendations, buildChecklist, ITEM_TEMPLATES, riskNotes } from "@/lib/checklist";
+import { GUIDANCE, guidanceFor } from "@/lib/guidance";
 import type { PropertyProfile } from "@/lib/types";
 
 const apartment1972: PropertyProfile = {
@@ -75,5 +76,18 @@ describe("checklist", () => {
   it("recommends a sewer camera for older homes only", () => {
     expect(baselineRecommendations(apartment1972, 2026).map((r) => r.followUp)).toEqual(["sewer_camera", "electrician"]);
     expect(baselineRecommendations({ ...house2006, buildYear: 2015 }, 2026)).toEqual([]);
+  });
+});
+
+describe("building guidance", () => {
+  it("belongs to real checklist items and always names a source", () => {
+    for (const key of Object.keys(GUIDANCE)) {
+      expect(ITEM_TEMPLATES.some((t) => t.key === key)).toBe(true);
+      const g = guidanceFor(key, "is")!;
+      expect(g.why.length).toBeGreaterThan(20);
+      expect(g.sources.length).toBeGreaterThan(0);
+      for (const s of g.sources) expect(s.url).toMatch(/^https:\/\//);
+    }
+    expect(guidanceFor("fire_safety", "en")).toBeNull();
   });
 });

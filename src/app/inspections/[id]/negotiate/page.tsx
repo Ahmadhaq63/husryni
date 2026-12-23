@@ -16,10 +16,13 @@ import {
 import { ensureNegotiation, fixItemKey, listRemedies } from "@/lib/negotiationRepo";
 import { getBundle } from "@/lib/repo";
 import { getLang } from "@/lib/server/session";
+import { OwnerCodeGate } from "@/components/CodeGate";
+import { ownerLocked } from "@/lib/server/access";
 import { formatAddress } from "@/lib/postcodes";
 
 export default async function NegotiatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (await ownerLocked(id)) return <OwnerCodeGate inspectionId={id} />;
   const bundle = getBundle(id);
   if (!bundle) notFound();
   const lang = await getLang();

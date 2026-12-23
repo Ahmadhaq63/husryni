@@ -237,13 +237,105 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX assistant_by_inspection ON assistant_log(inspection_id, created_at);
   `,
+  // 9: personal access codes and floor drawings. A grant is one named person's code for one door: the owner's
+  // inspection link (scope 'owner'), one read-only link ('read', ref = its token) or the drawing work ('survey',
+  // ref = the token of the surveyor's link). Codes are stored as salted hashes only. Drawings are floor plans
+  // with numbered marks; each goes draft → submitted → approved, or returned with a comment.
+  `
+  CREATE TABLE access_grants (
+    id TEXT PRIMARY KEY,
+    inspection_id TEXT NOT NULL REFERENCES inspections(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL,
+    ref TEXT NOT NULL DEFAULT '',
+    person TEXT NOT NULL,
+    salt TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    revoked_at TEXT,
+    opened_at TEXT
+  );
+  CREATE INDEX access_grants_by_door ON access_grants(inspection_id, scope, ref);
+  CREATE UNIQUE INDEX access_grants_survey_ref ON access_grants(ref) WHERE scope = 'survey';
+
+  CREATE TABLE access_attempts (
+    door TEXT PRIMARY KEY,
+    failures INTEGER NOT NULL,
+    window_start INTEGER NOT NULL
+  );
+
+  CREATE TABLE plans (
+    id TEXT PRIMARY KEY,
+    inspection_id TEXT NOT NULL REFERENCES inspections(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'upload',
+    mime TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft',
+    submitted_by TEXT,
+    submitted_at TEXT,
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    review_note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX plans_by_inspection ON plans(inspection_id, position);
+
+  CREATE TABLE plan_marks (
+    id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    number INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    surface TEXT NOT NULL,
+    level TEXT NOT NULL,
+    sample_type TEXT,
+    points_json TEXT NOT NULL,
+    value REAL,
+    room TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX plan_marks_by_plan ON plan_marks(plan_id, number);
+
+  -- Everyone who placed, changed or removed a mark: named in the report, and never the one who approves.
+  CREATE TABLE plan_people (
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    person TEXT NOT NULL,
+    role TEXT NOT NULL,
+    PRIMARY KEY (plan_id, person, role)
+  );
+
+  CREATE TABLE plan_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
+    person TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX plan_events_by_plan ON plan_events(plan_id, id);
+
+  -- What the open map services said about a house, so each is asked once.
+  CREATE TABLE house_maps (
+    place TEXT PRIMARY KEY,
+    json TEXT NOT NULL,
+    -- 0 when a service didn't answer: shown as it is, and asked again later
+    complete INTEGER NOT NULL,
+    fetched_at TEXT NOT NULL
+  );
+  `,
 ];
 
-function migrate(db: Database.Database) {
+/** `to`: stop at an earlier version (tests start from one). */
+export function migrate(db: Database.Database, to = MIGRATIONS.length) {
   db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
   const row = db.prepare("SELECT MAX(version) AS v FROM schema_migrations").get() as { v: number | null };
   const current = row.v ?? 0;
-  for (let i = current; i < MIGRATIONS.length; i++) {
+  for (let i = current; i < to; i++) {
     db.transaction(() => {
       db.exec(MIGRATIONS[i]);
       db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)").run(i + 1, new Date().toISOString());

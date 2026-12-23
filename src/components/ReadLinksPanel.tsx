@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import CodeReveal from "./CodeReveal";
 import { getDict } from "@/lib/i18n";
 import { AUDIENCE_LABEL, AUDIENCES, type Audience } from "@/lib/ownerTools";
 import type { Lang } from "@/lib/types";
@@ -14,6 +15,8 @@ export interface ReadLinkView {
   views: number;
   lastViewedText: string | null;
   revoked: boolean;
+  /** Opening it needs the recipient's personal code. */
+  hasCode: boolean;
 }
 
 /** The owner shares the report read-only (insurer, bank …) and can revoke each link. */
@@ -23,6 +26,8 @@ export default function ReadLinksPanel({ inspectionId, lang, links, origin }: { 
   const [, startRefresh] = useTransition();
   const [audience, setAudience] = useState<Audience>("insurer");
   const [label, setLabel] = useState("");
+  const [withCode, setWithCode] = useState(true);
+  const [fresh, setFresh] = useState<{ person: string; code: string; token: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,13 +40,15 @@ export default function ReadLinksPanel({ inspectionId, lang, links, origin }: { 
       const res = await fetch(`/api/inspections/${inspectionId}/read-links`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ audience, label }),
+        body: JSON.stringify({ audience, label, withCode }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         setError(body?.error?.[lang] ?? t.error);
         return;
       }
+      const made = (await res.json()) as { token: string; code: string | null };
+      setFresh(made.code ? { person: label.trim() || AUDIENCE_LABEL[audience][lang], code: made.code, token: made.token } : null);
       setLabel("");
       startRefresh(() => router.refresh());
     } finally {
@@ -100,6 +107,13 @@ export default function ReadLinksPanel({ inspectionId, lang, links, origin }: { 
           {t.rlCreate}
         </button>
       </div>
+      <div className="form-check ac-check">
+        <input id="rl-code" type="checkbox" className="form-check-input" checked={withCode} onChange={(e) => setWithCode(e.target.checked)} />
+        <label className="form-check-label" htmlFor="rl-code">
+          {t.acLinkCode}
+        </label>
+      </div>
+      {fresh && <CodeReveal person={fresh.person} code={fresh.code} link={url(fresh.token)} lang={lang} />}
       <p className="rl__consent">
         <i className="bi bi-shield-check" aria-hidden /> {t.rlConsent}
       </p>
@@ -118,6 +132,12 @@ export default function ReadLinksPanel({ inspectionId, lang, links, origin }: { 
               <div className="rl__who">
                 <strong>{AUDIENCE_LABEL[l.audience][lang]}</strong>
                 {l.label && <span> · {l.label}</span>}
+                {l.hasCode && (
+                  <span className="rp-chip rp-chip--outline ms-2">
+                    <i className="bi bi-key" aria-hidden />
+                    {t.acHasCode}
+                  </span>
+                )}
                 <div className="rl__meta">
                   {l.createdText} · {l.views ? t.rlViews.replace("{n}", String(l.views)) : t.rlNever}
                   {l.lastViewedText && ` (${l.lastViewedText})`}

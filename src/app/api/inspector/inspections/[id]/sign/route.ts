@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { generateSummary } from "@/lib/ai";
+import { plansWaiting } from "@/lib/plans";
 import { feeForTier } from "@/lib/pricing";
 import { getBundle, sealInspection, setReportHash } from "@/lib/repo";
 import { buildReport } from "@/lib/report";
@@ -35,6 +36,14 @@ function notReady(bundle: InspectionBundle): Response | null {
     return fail(400, {
       is: `${incomplete} ${incomplete === 1 ? "athugasemd" : "athugasemdir"} á TG2/TG3 vantar orsök eða afleiðingu.`,
       en: `${incomplete} TG2/TG3 ${incomplete === 1 ? "finding needs" : "findings need"} a cause and a consequence.`,
+    });
+  }
+  // Two pairs of eyes on every drawing: approved, or not in the report at all.
+  const waiting = plansWaiting(bundle.plans).length;
+  if (waiting > 0) {
+    return fail(400, {
+      is: `${waiting === 1 ? "Ein teikning hefur" : `${waiting} teikningar hafa`} ekki verið samþykkt${waiting === 1 ? "" : "ar"}. Samþykktu eða fjarlægðu áður en undirritað er.`,
+      en: `${waiting} ${waiting === 1 ? "drawing is" : "drawings are"} not approved. Approve or remove ${waiting === 1 ? "it" : "them"} before signing.`,
     });
   }
   return null;

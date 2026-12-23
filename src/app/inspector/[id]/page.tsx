@@ -1,3 +1,4 @@
+import { plansToReview, plansWaiting, redMarks } from "@/lib/plans";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import ReviewClient, { type ReviewItem } from "@/components/ReviewClient";
@@ -147,6 +148,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             </aside>
           )}
           <div className="rp-head__actions">
+            <Link href={`/inspector/${id}/plans`} className="btn btn-primary">
+              <i className="bi bi-map me-2" aria-hidden />
+              {t.plTitle}
+              {bundle.plans.length > 0 && ` (${bundle.plans.length})`}
+            </Link>
             <Link href={`/inspections/${id}/report`} className="btn btn-outline-primary" target="_blank">
               {t.viewReport}
               <i className="bi bi-box-arrow-up-right ms-2" aria-hidden />
@@ -159,6 +165,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
           items={items}
           defaultStatement={getDict(inspection.lang).signDefaultStatement}
           moisture={bundle.moisture}
+          openPlans={{ review: plansToReview(bundle.plans).length, unsent: plansWaiting(bundle.plans).length - plansToReview(bundle.plans).length }}
+          redMarks={report.overall.grade === "TG0" || report.overall.grade === "TG1" ? redMarks(bundle.plans) : 0}
           feeText={(() => {
             const fee = feeForTier(inspection.tier);
             return fee != null ? formatIsk(fee, lang) : t.stdFeeQuoted;

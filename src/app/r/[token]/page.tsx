@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CodeGate } from "@/components/CodeGate";
 import ReportView from "@/components/ReportView";
 import { getDict } from "@/lib/i18n";
 import { getReadLink, recordReadLinkView } from "@/lib/ownerRepo";
 import { getBundle } from "@/lib/repo";
+import { doorOpen } from "@/lib/server/access";
+import { withoutOwners } from "@/lib/server/planSheets";
+import { planArchive } from "@/lib/server/place";
 import { finalReport } from "@/lib/server/ownerAccess";
 import { requestOrigin } from "@/lib/server/origin";
 
@@ -37,6 +41,7 @@ export default async function ReadOnlyReport({ params }: { params: Promise<{ tok
       </div>
     );
   }
+  if (!(await doorOpen(link.inspectionId, "read", token))) return <CodeGate door={{ scope: "read", key: token }} lang={bundle.inspection.lang} />;
   recordReadLinkView(token);
-  return <ReportView bundle={bundle} origin={await requestOrigin()} mode="readonly" />;
+  return <ReportView bundle={{ ...bundle, plans: withoutOwners(bundle.inspection, bundle.plans, getDict(bundle.inspection.lang).plByOwner) }} origin={await requestOrigin()} mode="readonly" floorPlans={planArchive(bundle.inspection, bundle.inspection.lang)?.url ?? null} />;
 }

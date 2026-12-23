@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import AskPanel from "@/components/AskPanel";
+import PeoplePanel from "@/components/PeoplePanel";
 import ReadLinksPanel, { type ReadLinkView } from "@/components/ReadLinksPanel";
 import ReportView from "@/components/ReportView";
 import { StatusChip } from "@/components/report/ui";
@@ -9,11 +10,16 @@ import { aiEngine } from "@/lib/ai";
 import { historyOpen } from "@/lib/annualRepo";
 import { listQuotes, listReadLinks } from "@/lib/ownerRepo";
 import { getBundle } from "@/lib/repo";
+import { planArchive } from "@/lib/server/place";
 import { requestOrigin } from "@/lib/server/origin";
+import { OwnerCodeGate } from "@/components/CodeGate";
+import { doorHasLock } from "@/lib/accessCodes";
+import { ownerLocked, peopleViews } from "@/lib/server/access";
 import { getLang, isInspector } from "@/lib/server/session";
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (await ownerLocked(id)) return <OwnerCodeGate inspectionId={id} />;
   const bundle = getBundle(id);
   if (!bundle) notFound();
   const { status } = bundle.inspection;
@@ -45,8 +51,9 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   }
 
   const origin = await requestOrigin();
+  const floorPlans = planArchive(bundle.inspection, bundle.inspection.lang)?.url ?? null;
   const final = historyOpen(bundle.inspection);
-  if (!final) return <ReportView bundle={bundle} origin={origin} />;
+  if (!final) return <ReportView bundle={bundle} origin={origin} floorPlans={floorPlans} />;
 
   const lang = bundle.inspection.lang;
   const t = getDict(lang);
@@ -59,6 +66,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
     views: l.views,
     lastViewedText: l.lastViewedAt ? dateFmt.format(new Date(l.lastViewedAt)) : null,
     revoked: !!l.revokedAt,
+    hasCode: doorHasLock(id, "read", l.token),
   }));
   const quotes = listQuotes(id);
   return (
@@ -66,6 +74,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       <ReportView
         bundle={bundle}
         origin={origin}
+        floorPlans={floorPlans}
         ownerTools={
           <section className="card rp-card no-print" aria-labelledby="own-tools">
             <div className="card-body">
@@ -73,6 +82,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
                 {t.ownTitle}
               </h2>
               <div className="own-tools">
+                <PeoplePanel inspectionId={id} lang={lang} people={await peopleViews(id, lang)} />
                 <ReadLinksPanel inspectionId={id} lang={lang} links={links} origin={origin} />
                 <div className="own-tools__quotes">
                   <h3 className="rl__title">

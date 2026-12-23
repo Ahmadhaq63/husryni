@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb } from "./db";
 import { buildChecklist } from "./checklist";
+import { listPlans } from "./planRepo";
 import type {
   Confidence,
   Finding,
@@ -185,7 +186,7 @@ export function getBundle(id: string): InspectionBundle | null {
   const items = (db.prepare("SELECT * FROM items WHERE inspection_id = ? ORDER BY position").all(id) as Row[]).map(toItem);
   const photos = (db.prepare("SELECT * FROM photos WHERE inspection_id = ? ORDER BY created_at").all(id) as Row[]).map(toPhoto);
   const findings = (db.prepare("SELECT * FROM findings WHERE inspection_id = ? ORDER BY created_at").all(id) as Row[]).map(toFinding);
-  return { inspection, items, photos, findings, moisture: listMoisture(id) };
+  return { inspection, items, photos, findings, moisture: listMoisture(id), plans: listPlans(id) };
 }
 
 /** Full condition reports (yearly owner checks are listed under their report's history instead). */

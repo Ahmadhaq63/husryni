@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AiError, triageProblem } from "@/lib/ai";
 import { addProblem, deleteProblem, listProblems, setProblemTriage } from "@/lib/ownerRepo";
+import { ownerDenied } from "@/lib/server/access";
 import { fail, readJson } from "@/lib/server/http";
 import { finalReport, NOT_FINAL } from "@/lib/server/ownerAccess";
 
@@ -11,6 +12,8 @@ const Body = z.object({ text: z.string().trim().min(3).max(1000) });
 /** The owner reports a problem between checks: triaged (trade, urgency, what to do now) and logged on the history. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
+  const denied = await ownerDenied(id);
+  if (denied) return denied;
   const report = finalReport(id);
   if (!report) return fail(409, NOT_FINAL);
   const parsed = Body.safeParse(await readJson(req));

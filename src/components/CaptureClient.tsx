@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import FindingView from "./FindingView";
 import { resizeForUpload } from "@/lib/client/image";
+import { flushPlans } from "@/lib/client/planStores";
 import { getDict, type Dict } from "@/lib/i18n";
 import { PHOTO_ISSUE_ADVICE } from "@/lib/labels";
 import { PLANS } from "@/lib/pricing";
@@ -28,6 +31,8 @@ export interface CaptureItem {
   photoChecks: Record<string, { status: "unchecked" | "ok" | "retake"; reason: string | null }>;
   findings: Finding[];
   focus: string[];
+  /** Published guidance behind the item, in our own words, with links. */
+  guidance: { why: string; sources: { label: string; url: string }[] } | null;
 }
 
 interface Props {
@@ -43,6 +48,8 @@ interface Props {
   missingTitles: string[];
   /** Item keys matching missingTitles, so the hint can link to each item. */
   missingKeys?: string[];
+  /** Drawings, the map and access, shown before the checklist. */
+  extras?: ReactNode;
 }
 
 const AREA_ICON: Record<string, string> = {
@@ -63,11 +70,12 @@ async function errorText(res: Response, lang: Lang, fallback: string) {
 }
 
 export default function CaptureClient(props: Props) {
-  const { inspectionId, lang, tier, address, propertyLine, items, focusNotes, demo, missingTitles, missingKeys } = props;
+  const { inspectionId, lang, tier, address, propertyLine, items, focusNotes, demo, missingTitles, missingKeys, extras } = props;
   const t = getDict(lang);
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [marksWaiting, setMarksWaiting] = useState(false);
 
   const required = items.filter((i) => i.minPhotos > 0);
   const done = required.filter((i) => i.status === "analyzed" || i.status === "skipped").length;
@@ -88,7 +96,14 @@ export default function CaptureClient(props: Props) {
   async function submit() {
     setSubmitting(true);
     setSubmitError(null);
+    setMarksWaiting(false);
     try {
+      // A mark from the drawings page may still be waiting for the connection: after this it could never be saved.
+      if (!(await flushPlans(`owner:${inspectionId}`))) {
+        setSubmitError(t.plUnsavedSubmit);
+        setMarksWaiting(true);
+        return;
+      }
       const res = await fetch(`/api/inspections/${inspectionId}/submit`, { method: "POST" });
       if (!res.ok) {
         setSubmitError(await errorText(res, lang, t.error));
@@ -172,6 +187,8 @@ export default function CaptureClient(props: Props) {
           </div>
         )}
 
+        {extras && <div className="cap-extras">{extras}</div>}
+
         {sections.map((s, si) => {
           const req = s.items.filter((i) => i.minPhotos > 0);
           const reqDone = req.filter((i) => i.status === "analyzed" || i.status === "skipped").length;
@@ -236,7 +253,14 @@ export default function CaptureClient(props: Props) {
             {submitError && (
               <div className="sh-callout sh-callout-danger sh-dock-error" role="alert">
                 <i className="bi bi-exclamation-circle" aria-hidden />
-                <div>{submitError}</div>
+                <div>
+                  {submitError}
+                  {marksWaiting && (
+                    <Link className="d-block mt-1" href={`/inspections/${inspectionId}/plans`}>
+                      {t.plOpen}
+                    </Link>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -388,6 +412,22 @@ function ItemCard({ inspectionId, item, lang, t }: { inspectionId: string; item:
             </li>
           ))}
         </ul>
+      )}
+      {item.guidance && (
+        <details className="gd-why">
+          <summary>{t.gdWhy}</summary>
+          <p>{item.guidance.why}</p>
+          <ul>
+            {item.guidance.sources.map((s) => (
+              <li key={s.label}>
+                <a href={s.url} target="_blank" rel="noreferrer">
+                  {s.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="gd-note">{t.gdNote}</p>
+        </details>
       )}
 
       {!item.notAccessible && (

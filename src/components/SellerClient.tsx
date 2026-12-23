@@ -28,7 +28,7 @@ export default function SellerItemControls({
   token: string;
   findingId: string;
   lang: Lang;
-  remedy: Remedy;
+  remedy: Omit<Remedy, "inspectionId">;
   afterPhotoIds: string[];
 }) {
   const t = getDict(lang);

@@ -24,6 +24,9 @@ export async function resizeForUpload(file: File, maxEdge = 2000, quality = 0.85
     bitmap.close();
     return file;
   }
+  // JPEG has no transparency: without paper under it, a see-through drawing comes out black.
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
   ctx.drawImage(bitmap, 0, 0, w, h);
   bitmap.close();
   return new Promise<Blob>((resolve, reject) =>

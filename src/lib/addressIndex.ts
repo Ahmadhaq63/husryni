@@ -382,3 +382,27 @@ export function searchAddresses(db: Db, text: string, options: SearchOptions = {
   }
   return (st.numbers.all(numbers) as PlaceRow[]).map(place);
 }
+
+/** Where a building is: coordinates (WGS84) and its land number, the key to the drawing archives. */
+export interface RegisterPlace {
+  lat: number;
+  lon: number;
+  landnr: number | null;
+}
+
+/** By register id when the address was picked from the list, otherwise by the address exactly as typed. */
+export function findPlace(db: Db, q: { heinum: number | null; address: string; postcode: string }): RegisterPlace | null {
+  const cols = "a.lat, a.lon, a.landnr";
+  type Hit = { lat: number | null; lon: number | null; landnr: number | null };
+  let hit = q.heinum != null ? (db.prepare(`SELECT ${cols} FROM addresses a WHERE a.heinum = ? LIMIT 1`).get(q.heinum) as Hit | undefined) : undefined;
+  if (!hit) {
+    const p = parseAddressQuery(q.address);
+    const wanted = normalizeAddressText(q.address.split(",")[0]);
+    const rows = db
+      .prepare(`SELECT ${cols}, a.label FROM streets s JOIN addresses a ON a.street_id = s.id WHERE s.name_key = ? AND s.postcode = ?`)
+      .all(p.street, q.postcode) as (Hit & { label: string })[];
+    // Without a match on the whole address there is no answer: a neighbour's house would be worse than none.
+    hit = rows.find((r) => normalizeAddressText(r.label) === wanted);
+  }
+  return hit && hit.lat != null && hit.lon != null ? { lat: hit.lat, lon: hit.lon, landnr: hit.landnr } : null;
+}

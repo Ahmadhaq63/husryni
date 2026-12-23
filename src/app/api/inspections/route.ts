@@ -1,5 +1,9 @@
+import { after } from "next/server";
 import { z } from "zod";
+import { createGrant } from "@/lib/accessCodes";
 import { createInspection } from "@/lib/repo";
+import { rememberGrant, secretMissing } from "@/lib/server/access";
+import { houseMap } from "@/lib/server/houseMap";
 import { fail, readJson } from "@/lib/server/http";
 import { CONSTRUCTION_STAGES, CONSTRUCTION_TYPES, HEATING_TYPES, PROPERTY_TYPES, PURPOSES, TIERS } from "@/lib/types";
 
@@ -41,6 +45,8 @@ const CreateBody = z.object({
 });
 
 export async function POST(req: Request) {
+  const broken = secretMissing();
+  if (broken) return broken;
   const parsed = CreateBody.safeParse(await readJson(req));
   if (!parsed.success) {
     return Response.json(
@@ -54,5 +60,10 @@ export async function POST(req: Request) {
   const { consent: _consent, fastanumer, priceIsk, heinum, ...rest } = parsed.data;
   if (!_consent) return fail(400, "consent required");
   const id = createInspection({ ...rest, fastanumer: fastanumer ?? null, heinum: heinum ?? null, priceIsk: priceIsk ?? null });
-  return Response.json({ id }, { status: 201 });
+  // The link alone is not enough to open an order: whoever placed it gets a personal code, shown once.
+  const { grant, code } = createGrant({ inspectionId: id, scope: "owner", person: rest.contactName });
+  await rememberGrant(grant);
+  // Ready by the time the first page asks for it.
+  after(() => houseMap({ heinum: heinum ?? null, address: rest.address, postalCode: rest.postalCode }));
+  return Response.json({ id, code }, { status: 201 });
 }

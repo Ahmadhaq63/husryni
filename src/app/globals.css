@@ -21,6 +21,8 @@
   --bs-btn-hover-bg: #0f5c4d;
   --bs-btn-hover-border-color: #0f5c4d;
   --bs-btn-active-bg: #0f5c4d;
+  --bs-btn-disabled-color: #0f5c4d;
+  --bs-btn-disabled-border-color: #0f5c4d;
 }
 
 .text-primary {

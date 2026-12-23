@@ -1,11 +1,15 @@
+import { readUpload } from "@/lib/server/upload";
 import { addPhoto, getInspection, getItem, listItemPhotos, newId } from "@/lib/repo";
+import { ownerDenied } from "@/lib/server/access";
 import { fail, LOCKED, NOT_FOUND } from "@/lib/server/http";
-import { MAX_UPLOAD_BYTES, savePhotoFile, sniffImageType } from "@/lib/storage";
+import { savePhotoFile, sniffImageType } from "@/lib/storage";
 
 const MAX_PHOTOS_PER_ITEM = 8;
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string; itemKey: string }> }) {
   const { id, itemKey } = await ctx.params;
+  const denied = await ownerDenied(id);
+  if (denied) return denied;
   const inspection = getInspection(id);
   if (!inspection) return fail(404, NOT_FOUND);
   if (inspection.status !== "capturing") return fail(409, LOCKED);
@@ -17,17 +21,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; it
     });
   }
 
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    return fail(400, "expected multipart form data");
-  }
-  const file = form.get("file");
-  if (!(file instanceof File)) return fail(400, "missing file");
-  if (file.size > MAX_UPLOAD_BYTES) return fail(413, { is: "Myndin er of stór.", en: "The image is too large." });
-
-  const data = Buffer.from(await file.arrayBuffer());
+  const upload = await readUpload(req);
+  if ("error" in upload) return upload.error;
+  const { form, data } = upload;
   const mime = sniffImageType(data);
   if (!mime) {
     return fail(415, {

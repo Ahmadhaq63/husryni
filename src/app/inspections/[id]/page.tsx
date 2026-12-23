@@ -1,3 +1,4 @@
+import { guidanceFor } from "@/lib/guidance";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import CaptureClient, { type CaptureItem } from "@/components/CaptureClient";
@@ -9,6 +10,10 @@ import { getBundle } from "@/lib/repo";
 import { readyToSubmit } from "@/lib/report";
 import { getLang } from "@/lib/server/session";
 import type { InspectionStatus } from "@/lib/types";
+import { OwnerCodeGate } from "@/components/CodeGate";
+import HouseMapSlot from "@/components/HouseMapSlot";
+import PeoplePanel from "@/components/PeoplePanel";
+import { ownerLocked, peopleViews } from "@/lib/server/access";
 import { formatAddress } from "@/lib/postcodes";
 
 const STATUS_ICON: Record<InspectionStatus, string> = {
@@ -20,6 +25,7 @@ const STATUS_ICON: Record<InspectionStatus, string> = {
 
 export default async function CapturePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (await ownerLocked(id)) return <OwnerCodeGate inspectionId={id} />;
   const bundle = getBundle(id);
   if (!bundle) notFound();
   if (bundle.inspection.kind === "annual") redirect(`/inspections/${id}/annual`);
@@ -85,6 +91,12 @@ export default async function CapturePage({ params }: { params: Promise<{ id: st
                 <div>{t.submittedVerified}</div>
               </div>
             )}
+            {inspection.status === "in_review" && bundle.plans.length > 0 && (
+              <Link href={`/inspections/${id}/plans`} className="btn btn-outline-primary">
+                <i className="bi bi-map me-2" aria-hidden />
+                {t.plOpen}
+              </Link>
+            )}
             {canView && (
               <Link href={`/inspections/${id}/report`} className="btn btn-primary btn-lg">
                 <i className="bi bi-file-earmark-text me-2" aria-hidden />
@@ -120,10 +132,12 @@ export default async function CapturePage({ params }: { params: Promise<{ id: st
         ),
         findings: bundle.findings.filter((f) => f.itemKey === item.itemKey),
         focus: notes.filter((n) => n.itemKeys.includes(item.itemKey)).map((n) => n.text[lang]),
+        guidance: guidanceFor(item.itemKey, lang),
       },
     ];
   });
   const ready = readyToSubmit(bundle);
+  const waiting = bundle.plans.filter((p) => p.status === "submitted").length;
   const missingTitles = ready.missing.map((k) => getTemplate(k)?.title[lang] ?? k);
 
   return (
@@ -138,6 +152,46 @@ export default async function CapturePage({ params }: { params: Promise<{ id: st
       demo={aiEngine() === "mock"}
       missingTitles={missingTitles}
       missingKeys={ready.missing}
+      extras={
+        <>
+          <section className="card rp-card" aria-labelledby="cap-plans">
+            <div className="card-body pl-entry">
+              <div>
+                <h2 id="cap-plans" className="rl__title">
+                  <i className="bi bi-map" aria-hidden />
+                  {t.plTitle}
+                </h2>
+                <p className="rl__lead">{inspection.tier === "verified" ? t.plOwnerLead : t.plBasicLead}</p>
+                {bundle.plans.length > 0 && <p className="rl__meta">{(inspection.tier === "verified" ? t.plCount : t.plCountBasic).replace("{n}", String(bundle.plans.length)).replace("{m}", String(waiting))}</p>}
+              </div>
+              <Link href={`/inspections/${id}/plans`} className="btn btn-outline-primary">
+                {t.plOpen}
+                <i className="bi bi-arrow-right ms-2" aria-hidden />
+              </Link>
+            </div>
+          </section>
+          <div className="cap-two">
+            <HouseMapSlot inspection={inspection} lang={lang}>
+              {(map) => (
+              <section className="card rp-card" aria-labelledby="cap-map">
+                <div className="card-body">
+                  <h2 id="cap-map" className="rl__title">
+                    <i className="bi bi-geo-alt" aria-hidden />
+                    {t.hmTitle}
+                  </h2>
+                  {map}
+                </div>
+              </section>
+              )}
+            </HouseMapSlot>
+            <section className="card rp-card">
+              <div className="card-body">
+                <PeoplePanel inspectionId={id} lang={lang} people={await peopleViews(id, lang)} />
+              </div>
+            </section>
+          </div>
+        </>
+      }
     />
   );
 }

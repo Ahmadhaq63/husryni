@@ -13,6 +13,7 @@ import {
 } from "@/lib/labels";
 import { PLANS } from "@/lib/pricing";
 import { townFor } from "@/lib/postcodes";
+import CodeReveal from "./CodeReveal";
 import AddressAutocomplete from "@/components/AddressAutocomplete";
 import {
   CONSTRUCTION_STAGES,
@@ -71,6 +72,7 @@ export default function NewInspectionForm({ lang, initialTier }: { lang: Lang; i
     consent: false,
   });
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const [created, setCreated] = useState<{ id: string; code: string } | null>(null);
   const invalid = (k: string) => (badFields.includes(k) ? " is-invalid" : "");
 
   async function submit(e: React.FormEvent) {
@@ -96,7 +98,9 @@ export default function NewInspectionForm({ lang, initialTier }: { lang: Lang; i
         setBadFields(body.fields ?? []);
         return;
       }
-      router.push(`/inspections/${body.id}`);
+      // The personal code is shown here once, before the order opens.
+      setCreated({ id: body.id, code: body.code });
+      window.scrollTo({ top: 0 });
     } catch {
       setError(t.error);
     } finally {
@@ -119,6 +123,27 @@ export default function NewInspectionForm({ lang, initialTier }: { lang: Lang; i
   };
   const badLinks = badFields.filter((f) => fieldLabel[f]);
   const nextSteps = [t.step1Title, t.step2Title, ...(form.tier === "verified" ? [t.step3Title] : [])];
+
+  if (created) {
+    return (
+      <section className="card rp-auth ac-created" aria-labelledby="ac-created-title">
+        <div className="card-body">
+          <span className="rp-auth__icon" aria-hidden>
+            <i className="bi bi-person-lock" />
+          </span>
+          <h2 id="ac-created-title" className="rp-auth__title">
+            {t.acCreatedTitle}
+          </h2>
+          <p className="rp-auth__lead">{t.acCreatedLead}</p>
+          <CodeReveal person={form.contactName} code={created.code} lang={lang} />
+          <button type="button" className="btn btn-primary btn-lg w-100" onClick={() => router.push(`/inspections/${created.id}`)}>
+            {t.acCreatedGo}
+            <i className="bi bi-arrow-right ms-2" aria-hidden />
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <form onSubmit={submit} noValidate className="sh-order">

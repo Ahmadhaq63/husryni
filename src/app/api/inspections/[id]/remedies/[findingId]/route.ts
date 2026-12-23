@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { hasOwnersAssociation } from "@/lib/negotiation";
 import { ensureNegotiation, setRemedyAction } from "@/lib/negotiationRepo";
+import { ownerDenied } from "@/lib/server/access";
 import { fail, NOT_FOUND, readJson } from "@/lib/server/http";
 import { loadForBuyer, negotiableFinding } from "@/lib/server/negotiationAccess";
 import { REMEDY_ACTIONS } from "@/lib/types";
@@ -13,6 +14,8 @@ const Body = z.object({
 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string; findingId: string }> }) {
   const { id, findingId } = await ctx.params;
+  const denied = await ownerDenied(id);
+  if (denied) return denied;
   const loaded = loadForBuyer(id);
   if ("error" in loaded) return loaded.error;
   if (!negotiableFinding(loaded.bundle, findingId)) return fail(404, NOT_FOUND);

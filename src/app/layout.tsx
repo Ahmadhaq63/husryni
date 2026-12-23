@@ -5,10 +5,12 @@ import "../styles/theme.css";
 import "../styles/shell.css";
 import "../styles/report.css";
 import "../styles/standard.css";
+import "../styles/plans.css";
 import "../styles/three.css";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import Link from "next/link";
+import LostMarks from "@/components/plans/LostMarks";
 import LangSwitch from "@/components/LangSwitch";
 import { getDict } from "@/lib/i18n";
 import { getLang } from "@/lib/server/session";
@@ -76,7 +78,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           </div>
         </header>
-        <main className="flex-grow-1">{children}</main>
+        <main className="flex-grow-1">
+          <LostMarks lang={lang} />
+          {children}
+        </main>
         <footer className="sh-footer no-print">
           <div className="container">
             <div className="sh-footer-top">

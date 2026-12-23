@@ -54,6 +54,28 @@ export async function reportSnapshot(bundle: InspectionBundle, sig: SealFields) 
       sha256: await photoHash(i.id, p.id, p.mime),
     })),
   );
+  const drawings = (
+    await Promise.all(
+      bundle.plans.filter((p) => p.marks.length > 0).map(async (p) => ({
+        id: p.id,
+        name: p.name,
+        source: p.source,
+        status: p.status,
+        width: p.width,
+        height: p.height,
+        sha256: await photoHash(i.id, p.id, p.mime),
+        submittedBy: p.submittedBy,
+        submittedAt: p.submittedAt,
+        reviewedBy: p.reviewedBy,
+        reviewedAt: p.reviewedAt,
+        reviewNote: p.reviewNote,
+        people: [...p.people].sort(byKey((x) => `${x.role}:${x.person}`)),
+        marks: p.marks
+          .map((m) => ({ id: m.id, number: m.number, kind: m.kind, surface: m.surface, level: m.level, sampleType: m.sampleType, points: m.points, value: m.value, room: m.room, note: m.note }))
+          .sort(byKey((x) => x.id)),
+      })),
+    )
+  ).sort(byKey((x) => x.id));
   return {
     seal: 1,
     property: {
@@ -113,6 +135,8 @@ export async function reportSnapshot(bundle: InspectionBundle, sig: SealFields) 
       .map((m) => ({ id: m.id, itemKey: m.itemKey, room: m.room, part: m.part, value: m.value, method: m.method }))
       .sort(byKey((x) => x.id)),
     photos: photos.sort(byKey((x) => x.id)),
+    // Left out when there are none, so reports sealed before drawings existed keep their fingerprint.
+    ...(drawings.length ? { drawings } : {}),
   };
 }
 
